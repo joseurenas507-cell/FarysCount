@@ -1,0 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Cuentas con Base de Datos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .table-cell, .header-cell { padding: 12px 16px; vertical-align: middle; white-space: nowrap; }
+        .header-cell { background-color: #f3f4f6; font-weight: 600; color: #374151; }
+        .spinner { border: 4px solid rgba(0, 0, 0, 0.1); width: 36px; height: 36px; border-radius: 50%; border-left-color: #4f46e5; animation: spin 1s ease infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .hidden { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center">
+        <div class="max-w-md w-full bg-white p-8 rounded-xl shadow-lg">
+            <div id="auth-container">
+                <form id="login-form">
+                    <h2 class="text-2xl font-bold text-center mb-6">Iniciar Sesión</h2>
+                    <div class="mb-4">
+                        <label for="login-email" class="block text-sm font-medium text-gray-700">Correo Electrónico</label>
+                        <input type="email" id="login-email" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+                    <div class="mb-6">
+                        <label for="login-password" class="block text-sm font-medium text-gray-700">Contraseña</label>
+                        <input type="password" id="login-password" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-indigo-700">Entrar</button>
+                    <p class="text-center text-sm text-gray-600 mt-4">
+                        ¿No tienes cuenta? <a href="#" id="show-signup" class="font-medium text-indigo-600 hover:text-indigo-500">Regístrate</a>
+                    </p>
+                </form>
+
+                <form id="signup-form" class="hidden">
+                    <h2 class="text-2xl font-bold text-center mb-6">Crear Cuenta</h2>
+                    <div class="mb-4">
+                        <label for="signup-email" class="block text-sm font-medium text-gray-700">Correo Electrónico</label>
+                        <input type="email" id="signup-email" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+                    <div class="mb-6">
+                        <label for="signup-password" class="block text-sm font-medium text-gray-700">Contraseña</label>
+                        <input type="password" id="signup-password" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-indigo-700">Registrarse</button>
+                    <p class="text-center text-sm text-gray-600 mt-4">
+                        ¿Ya tienes cuenta? <a href="#" id="show-login" class="font-medium text-indigo-600 hover:text-indigo-500">Inicia Sesión</a>
+                    </p>
+                </form>
+            </div>
+            <p id="auth-error" class="text-red-500 text-sm mt-4 text-center"></p>
+        </div>
+    </div>
+
+    <div id="app-screen" class="hidden">
+        <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-full">
+            <header class="mb-8 flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-900">Gestor de Cuentas Inteligente</h1>
+                    <p id="user-email" class="text-gray-600 mt-1"></p>
+                </div>
+                <button id="logout-btn" class="bg-red-500 text-white font-semibold py-2 px-4 rounded-md hover:bg-red-600">Cerrar Sesión</button>
+            </header>
+
+            <div class="bg-white p-6 rounded-xl shadow-md mb-8">
+                <h2 class="text-xl font-semibold mb-4">Agregar Nueva Cuenta</h2>
+                <form id="add-account-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label for="deudor">Deudor</label>
+                        <input type="text" id="deudor" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+                    <div>
+                        <label for="prestamo">Préstamo ($)</label>
+                        <input type="number" id="prestamo" min="0" step="0.01" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+                    <div>
+                        <label for="tasa">Tasa (%)</label>
+                        <input type="number" id="tasa" min="0" value="0" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-indigo-700">Agregar</button>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-100">
+                        <tr>
+                            <th class="header-cell">Deudor</th>
+                            <th class="header-cell text-right">Préstamo</th>
+                            <th class="header-cell text-right">Tasa (%)</th>
+                            <th class="header-cell text-right">Interés</th>
+                            <th class="header-cell text-right">Deuda Total</th>
+                            <th class="header-cell text-right">Pagado</th>
+                            <th class="header-cell text-right">Capital Pendiente</th>
+                            <th class="header-cell text-right">Saldo Pendiente</th>
+                            <th class="header-cell text-center">Comprobante</th>
+                            <th class="header-cell text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="accounts-table-body">
+                        <tr><td colspan="10" class="text-center p-8"><div class="spinner mx-auto"></div></td></tr>
+                    </tbody>
+                    <tfoot class="bg-gray-100 font-semibold">
+                        <tr>
+                            <td class="table-cell">TOTALES</td>
+                            <td id="total-prestamo" class="table-cell text-right"></td>
+                            <td class="table-cell"></td>
+                            <td id="total-interes" class="table-cell text-right"></td>
+                            <td id="total-deuda" class="table-cell text-right"></td>
+                            <td id="total-pagado" class="table-cell text-right"></td>
+                            <td id="total-capital-pendiente" class="table-cell text-right"></td>
+                            <td id="total-saldo" class="table-cell text-right"></td>
+                            <td class="table-cell" colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <input type="file" id="file-input" class="hidden" accept="image/*,.pdf">
+    <div id="notification" class="fixed bottom-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-xl opacity-0 transform translate-y-10"></div>
+
+    <script type="module">
+        // Importa las funciones que necesitas de los SDKs
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            onAuthStateChanged,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            addDoc, 
+            query, 
+            where, 
+            onSnapshot,
+            doc,
+            updateDoc,
+            deleteDoc
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import {
+            getStorage,
+            ref,
+            uploadBytes,
+            getDownloadURL
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+        // Configuración de tu proyecto de Firebase
+        const firebaseConfig = {
+          apiKey: "AIzaSyBVfZADtk1J7KpgG8YdiSsH2SAxuSX1wjw",
+          authDomain: "gestioncuentasfary.firebaseapp.com",
+          projectId: "gestioncuentasfary",
+          storageBucket: "gestioncuentasfary.appspot.com",
+          messagingSenderId: "587867580249",
+          appId: "1:587867580249:web:240504a06d0cac84c64e48"
+        };
+
+        // Inicializar Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+
+        // --- LÓGICA DE LA APLICACIÓN ---
+        const authScreen = document.getElementById('auth-screen');
+        const appScreen = document.getElementById('app-screen');
+        const accountsTableBody = document.getElementById('accounts-table-body');
+        let unsubscribeFromAccounts = null; // Para detener la escucha de datos al cerrar sesión
+        let currentUserId = null;
+
+        // --- MANEJO DE AUTENTICACIÓN ---
+        onAuthStateChanged(auth, user => {
+            if (user) {
+                // Usuario ha iniciado sesión
+                currentUserId = user.uid;
+                document.getElementById('user-email').textContent = `Usuario: ${user.email}`;
+                authScreen.classList.add('hidden');
+                appScreen.classList.remove('hidden');
+                listenForAccounts();
+            } else {
+                // Usuario ha cerrado sesión
+                currentUserId = null;
+                authScreen.classList.remove('hidden');
+                appScreen.classList.add('hidden');
+                if (unsubscribeFromAccounts) {
+                    unsubscribeFromAccounts(); // Detener la escucha
+                }
+            }
+        });
+
+        // Formularios de Auth
+        document.getElementById('login-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                document.getElementById('auth-error').textContent = '';
+            } catch (error) {
+                document.getElementById('auth-error').textContent = 'Error: ' + error.message;
+            }
+        });
+
+        document.getElementById('signup-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                document.getElementById('auth-error').textContent = '';
+            } catch (error) {
+                document.getElementById('auth-error').textContent = 'Error: ' + error.message;
+            }
+        });
+        
+        document.getElementById('logout-btn').addEventListener('click', () => signOut(auth));
+        document.getElementById('show-signup').addEventListener('click', () => {
+            document.getElementById('login-form').classList.add('hidden');
+            document.getElementById('signup-form').classList.remove('hidden');
+        });
+        document.getElementById('show-login').addEventListener('click', () => {
+            document.getElementById('signup-form').classList.add('hidden');
+            document.getElementById('login-form').classList.remove('hidden');
+        });
+
+
+        // --- MANEJO DE DATOS CON FIRESTORE ---
+        function listenForAccounts() {
+            if (!currentUserId) return;
+            const accountsRef = collection(db, 'accounts');
+            const q = query(accountsRef, where("userId", "==", currentUserId));
+
+            unsubscribeFromAccounts = onSnapshot(q, (snapshot) => {
+                const accounts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderTable(accounts);
+            });
+        }
+        
+        document.getElementById('add-account-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const deudor = document.getElementById('deudor').value;
+            const prestamo = parseFloat(document.getElementById('prestamo').value);
+            const tasa = parseFloat(document.getElementById('tasa').value);
+
+            try {
+                await addDoc(collection(db, 'accounts'), {
+                    userId: currentUserId,
+                    deudor,
+                    prestamo,
+                    tasa,
+                    pagado: 0,
+                    comprobanteURL: '',
+                    comprobanteName: ''
+                });
+                document.getElementById('add-account-form').reset();
+                showNotification('¡Cuenta agregada!');
+            } catch (error) {
+                showNotification('Error al agregar la cuenta.', true);
+                console.error("Error adding document: ", error);
+            }
+        });
+
+        async function updateAccount(id, data) {
+            const docRef = doc(db, 'accounts', id);
+            await updateDoc(docRef, data);
+        }
+
+        async function deleteAccount(id) {
+            if (confirm('¿Estás seguro de que quieres eliminar esta cuenta?')) {
+                const docRef = doc(db, 'accounts', id);
+                await deleteDoc(docRef);
+                showNotification('Cuenta eliminada.');
+            }
+        }
+
+        // --- RENDERIZADO DE LA TABLA ---
+        function renderTable(accounts) {
+            accountsTableBody.innerHTML = '';
+            if (accounts.length === 0) {
+                accountsTableBody.innerHTML = `<tr><td colspan="10" class="text-center p-8 text-gray-500">No hay cuentas. ¡Agrega una!</td></tr>`;
+                 // Limpiar totales si no hay cuentas
+                document.getElementById('total-prestamo').textContent = formatCurrency(0);
+                document.getElementById('total-interes').textContent = formatCurrency(0);
+                document.getElementById('total-deuda').textContent = formatCurrency(0);
+                document.getElementById('total-pagado').textContent = formatCurrency(0);
+                document.getElementById('total-capital-pendiente').textContent = formatCurrency(0);
+                document.getElementById('total-saldo').textContent = formatCurrency(0);
+                return;
+            }
+
+            let totalPrestamo = 0, totalInteres = 0, totalDeuda = 0, totalPagado = 0, totalSaldo = 0, totalCapitalPendiente = 0;
+
+            accounts.forEach(acc => {
+                const interes = acc.prestamo * (acc.tasa / 100);
+                const deudaTotal = acc.prestamo + interes;
+                const saldoPendiente = deudaTotal - acc.pagado;
+                const pagadoAInteres = Math.min(acc.pagado, interes);
+                const pagadoACapital = acc.pagado - pagadoAInteres;
+                const capitalPendiente = acc.prestamo - pagadoACapital;
+
+                totalPrestamo += acc.prestamo;
+                totalInteres += interes;
+                totalDeuda += deudaTotal;
+                totalPagado += acc.pagado;
+                totalSaldo += saldoPendiente;
+                totalCapitalPendiente += capitalPendiente;
+
+                const row = document.createElement('tr');
+                row.className = 'bg-white border-b hover:bg-gray-50';
+                row.innerHTML = `
+                    <td class="table-cell font-medium">${acc.deudor}</td>
+                    <td class="table-cell text-right">${formatCurrency(acc.prestamo)}</td>
+                    <td class="table-cell text-right">${acc.tasa}%</td>
+                    <td class="table-cell text-right text-red-600">${formatCurrency(interes)}</td>
+                    <td class="table-cell text-right font-semibold">${formatCurrency(deudaTotal)}</td>
+                    <td class="table-cell text-right text-green-600">${formatCurrency(acc.pagado)}</td>
+                    <td class="table-cell text-right font-bold text-blue-700">${formatCurrency(capitalPendiente)}</td>
+                    <td class="table-cell text-right font-bold text-indigo-700">${formatCurrency(saldoPendiente)}</td>
+                    <td class="table-cell text-center">
+                        ${acc.comprobanteURL ? `<a href="${acc.comprobanteURL}" target="_blank" class="text-blue-500 hover:underline text-xs">${acc.comprobanteName.substring(0,10)}...</a>` : `<button class="p-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 text-xs" onclick="window.attachReceipt('${acc.id}')">Adjuntar</button>`}
+                    </td>
+                    <td class="table-cell">
+                        <div class="flex items-center justify-center gap-2">
+                            <input type="number" min="0" step="0.01" class="w-20 rounded-md border-gray-300 p-1.5" placeholder="Abono">
+                            <button class="p-2 bg-green-100 text-green-700 rounded-md hover:bg-green-200" onclick="window.addPayment('${acc.id}', ${acc.pagado}, this)">Pagar</button>
+                            <button class="p-2 bg-red-100 text-red-700 rounded-md hover:bg-red-200" onclick="window.deleteAccount('${acc.id}')">X</button>
+                        </div>
+                    </td>
+                `;
+                accountsTableBody.appendChild(row);
+            });
+            // Actualizar totales
+            document.getElementById('total-prestamo').textContent = formatCurrency(totalPrestamo);
+            document.getElementById('total-interes').textContent = formatCurrency(totalInteres);
+            document.getElementById('total-deuda').textContent = formatCurrency(totalDeuda);
+            document.getElementById('total-pagado').textContent = formatCurrency(totalPagado);
+            document.getElementById('total-capital-pendiente').textContent = formatCurrency(totalCapitalPendiente);
+            document.getElementById('total-saldo').textContent = formatCurrency(totalSaldo);
+        }
+        
+        // --- FUNCIONES GLOBALES PARA BOTONES ---
+        window.addPayment = async (id, currentPaid, element) => {
+            const input = element.previousElementSibling;
+            const amount = parseFloat(input.value);
+            if(isNaN(amount) || amount <= 0) {
+                showNotification('Ingresa un monto válido.', true);
+                return;
+            }
+            await updateAccount(id, { pagado: currentPaid + amount });
+            input.value = '';
+            showNotification('¡Abono registrado!');
+        };
+
+        window.deleteAccount = deleteAccount;
+        
+        // --- LÓGICA DE ALMACENAMIENTO (STORAGE) ---
+        const fileInput = document.getElementById('file-input');
+        let currentAccountIdForFile = null;
+
+        window.attachReceipt = (accountId) => {
+            currentAccountIdForFile = accountId;
+            fileInput.click();
+        };
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file || !currentAccountIdForFile) return;
+
+            const storageRef = ref(storage, `comprobantes/${currentUserId}/${currentAccountIdForFile}/${file.name}`);
+            showNotification('Subiendo comprobante...');
+            try {
+                const snapshot = await uploadBytes(storageRef, file);
+                const downloadURL = await getDownloadURL(snapshot.ref);
+                
+                await updateAccount(currentAccountIdForFile, {
+                    comprobanteURL: downloadURL,
+                    comprobanteName: file.name
+                });
+
+                showNotification('¡Comprobante subido!');
+            } catch (error) {
+                showNotification('Error al subir el archivo.', true);
+                console.error("Upload failed", error);
+            } finally {
+                currentAccountIdForFile = null;
+                fileInput.value = '';
+            }
+        });
+        
+        function formatCurrency(amount) {
+            return `$${amount.toFixed(2)}`;
+        }
+        function showNotification(message, isError = false) {
+            const el = document.getElementById('notification');
+            el.textContent = message;
+            el.className = `fixed bottom-5 right-5 text-white py-2 px-4 rounded-lg shadow-xl opacity-0 transform translate-y-10 ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            el.classList.remove('opacity-0', 'translate-y-10');
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-10');
+            }, 3000);
+        }
+
+    </script>
+</body>
+</html>
+```
